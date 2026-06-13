@@ -50,10 +50,18 @@ Prompty z probe'a pokrywają się tematycznie z domenami style-SFT — przy budo
 dedup vs `data/polnative/` (decon).
 
 ## Wyniki referencyjne
-- Snapshot 2026-06 (ręczny przegląd probe_v1, n=31): qwen3.6-35b-a3b → pass 10 / mixed 7 / fail 14
-  ≈ **43.5/100**. Najsłabsze: fleksja, ortografia (łączna/rozdzielna), atrybucja literacka,
-  kalibracja wiedzy lokalnej (fabrykacje).
-- Pełny run v1 (po doszyciu seed_v1): TODO.
+Pełny run v1, 2026-06-13 (n=111, sędzia Qwen3.5-122B, 0 pustych / 0 błędów sędziego):
+
+| model | overall | auto | judge | najmocniejsze | najsłabsze |
+|---|---|---|---|---|---|
+| Bielik-11B-v3 (Q4, temp 0.2) | **79.7** | 91.4 | 59.8 | frazeologia 100, realia 100, literatura 90.6 | kalibracja 30.0, EQ 56.2 |
+| Qwen3.5-27B (OR, temp 0.7) | **58.6** | 60.7 | 54.9 | realia 88.9, leksyka 85.0 | literatura 15.6, naturalność 42.9, kalibracja 40.0 |
+
+Delta Bielik−Qwen: +21.1 overall; literatura **+75.0**, frazeologia +31.8, fleksja +27.7,
+rejestr +25.0. Qwen lepszy w: leksyka (+15.0), kalibracja (+10.0), EQ (+6.3).
+Obie rodziny słabe w domenach sędziowanych (judge 59.8 vs 54.9): styl konwersacyjny
+i kalibracja to ziemia niczyja — okazja dla Slayera.
+- Snapshot wcześniejszy (ręczny przegląd probe_v1, n=31): qwen3.6-35b-a3b ≈ **43.5/100**.
 
 ## Znane pułapki / debug
 - **Echo promptu**: model cytuje zadanie, więc substring z `musi` obecny w prompcie = false
