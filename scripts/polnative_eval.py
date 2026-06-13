@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""PLCC v1 — benchmark poprawnej polszczyzny i polskości (eval).
+"""PolNative v1 — benchmark poprawnej polszczyzny i polskości (eval).
 
-Itemy: slayer-data/plcc/plcc_v1.jsonl (eval_only, NIE trenować; składane przez
-make_plcc_v1.py w prywatnym repo slayer-datasets — itemy nie wchodzą do publicznego gita).
+Itemy: slayer-data/polnative/polnative_v1.jsonl (eval_only, NIE trenować; składane przez
+make_polnative_v1.py w prywatnym repo slayer-datasets — itemy nie wchodzą do publicznego gita).
 
 Dwa tryby scoringu:
   auto  — deterministyczny check substringów/regexów (grupy AND, alternatywy OR,
@@ -12,13 +12,13 @@ Dwa tryby scoringu:
 Wynik itemu: pass=1.0, mixed=0.5, fail=0.0. Auto: pełne trafienie = pass,
 >=połowa grup = mixed, mniej = fail. CZYSTOŚĆ: raport = tylko agregaty
 (overall, per domena, per tryb); detal per item ląduje wyłącznie w gitignorowanym
-slayer-data/plcc/runs/ do debugowania artefaktów harnessu (puste odpowiedzi itp.).
+slayer-data/polnative/runs/ do debugowania artefaktów harnessu (puste odpowiedzi itp.).
 
 Sampling: każdy model na swoim rekomendowanym (Qwen 0.7, Bielik 0.2) — to nie handicap.
 
 Usage:
   ssh -N -L 11435:127.0.0.1:11434 simp &   # tunel, jeśli ollama na simp
-  python3 bench/plcc_eval.py --models bielik,qwen27b [--workers 8]
+  python3 bench/polnative_eval.py --models bielik,qwen27b [--workers 8]
 """
 import argparse
 import json
@@ -29,9 +29,9 @@ import unicodedata
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
-DATA = "slayer-data/plcc/plcc_v1.jsonl"
-RUNS = "slayer-data/plcc/runs"
-OUT = "public/results/plcc_v1.json"
+DATA = "slayer-data/polnative/polnative_v1.jsonl"
+RUNS = "slayer-data/polnative/runs"
+OUT = "public/results/polnative_v1.json"
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11435")
 OR_KEY = os.environ.get("OPENROUTER_API_KEY") or (
     open(os.path.expanduser("~/.openrouter_key")).read().strip()
@@ -148,7 +148,7 @@ def main():
     items = [json.loads(l) for l in open(DATA, encoding="utf-8")]
     if a.limit:
         items = items[:a.limit]
-    print(f"[plcc] {len(items)} itemów ({sum(1 for i in items if i['tryb']=='auto')} auto / "
+    print(f"[polnative] {len(items)} itemów ({sum(1 for i in items if i['tryb']=='auto')} auto / "
           f"{sum(1 for i in items if i['tryb']=='judge')} judge)")
 
     os.makedirs(RUNS, exist_ok=True)
@@ -191,14 +191,20 @@ def main():
                          "n": len(items), "n_scored": len(by["all"]),
                          "empty_answers": empty, "judge_errors": unjudged}
         flag = f" | PUSTE: {empty} (artefakt harnessu!)" if empty else ""
-        print(f"[{name}] PLCC: {agg.get('all')} (auto {agg.get('tryb:auto')}, judge {agg.get('tryb:judge')}){flag}")
+        print(f"[{name}] PolNative: {agg.get('all')} (auto {agg.get('tryb:auto')}, judge {agg.get('tryb:judge')}){flag}")
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    json.dump({"bench": "plcc_v1", "data": DATA, "n": len(items), "judge": JUDGE,
+    # merguj z istniejącym raportem (runy per model nie nadpisują się nawzajem)
+    if os.path.exists(OUT):
+        try:
+            results = {**json.load(open(OUT, encoding="utf-8")).get("results", {}), **results}
+        except Exception:
+            pass
+    json.dump({"bench": "polnative_v1", "data": DATA, "n": len(items), "judge": JUDGE,
                "skala": "pass=1, mixed=0.5, fail=0; wynik 0-100",
                "note": "eval_only; itemy w prywatnym repo slayer-datasets, nie trenować",
                "results": results}, open(OUT, "w"), ensure_ascii=False, indent=2)
-    print(f"[plcc] agregaty -> {OUT}")
+    print(f"[polnative] agregaty -> {OUT}")
 
 
 if __name__ == "__main__":
