@@ -19,6 +19,9 @@ SYS_PL = ("Rozwiązujesz test wielokrotnego wyboru. Wybierz dokładnie jedną po
 SYS_EN = ("You are answering a multiple-choice test. Choose exactly one correct answer. "
           "Reply with ONLY the answer letter (e.g. B). No explanation.")
 
+def _q_ok(q):  # uniform guard: drop missing / whitespace-only questions (whitespace is truthy)
+    return bool(q) and bool(str(q).strip())
+
 def sample_strat(items, n, seed):
     if not n or n >= len(items):
         random.seed(seed); random.shuffle(items); return items
@@ -34,7 +37,7 @@ def load_llmzszl(n, seed):
     p = hf_hub_download("amu-cai/llmzszl-dataset", "llmzszl-test.jsonl", repo_type="dataset")
     rows = [json.loads(l) for l in open(p, encoding="utf-8")]
     rows = [r for r in rows if r.get("answers") and r.get("correct_answer_index") is not None
-            and r["correct_answer_index"] < len(r["answers"])]
+            and r["correct_answer_index"] < len(r["answers"]) and _q_ok(r.get("question"))]
     items = [{"q": r["question"], "options": r["answers"], "gold": r["correct_answer_index"],
               "cat": r.get("name", "?")} for r in rows]
     return sample_strat(items, n, seed)
@@ -60,7 +63,7 @@ def load_pes(n, seed):
         for r in csv.DictReader(open(p, encoding="utf-8")):
             lab = (r.get("label") or "").strip().upper()
             qf = r.get("question_final") or r.get("question")
-            if lab in L2I and qf:
+            if lab in L2I and _q_ok(qf):
                 items.append({"q": qf, "options": None, "gold": L2I[lab],
                               "cat": r.get("specialization", "?"), "noptions": 5})
     return sample_strat(items, n, seed)
@@ -73,7 +76,7 @@ def load_include(n, seed):
         opts = [r["option_a"], r["option_b"], r["option_c"], r["option_d"]]
         a = str(r["answer"]).strip()
         gold = "abcdABCD".find(a) % 4 if a and a[0].lower() in "abcd" else int(a) - 1  # INCLUDE: 1-based int
-        if 0 <= gold < 4:
+        if 0 <= gold < 4 and _q_ok(r["question"]):
             items.append({"q": r["question"], "options": opts, "gold": gold, "cat": r.get("domain", "?")})
     return sample_strat(items, n, seed)
 
@@ -81,7 +84,7 @@ def load_mmlu(n, seed):
     from datasets import load_dataset
     ds = load_dataset("cais/mmlu", "all", split="test")
     items = [{"q": r["question"], "options": list(r["choices"]), "gold": int(r["answer"]),
-              "cat": r.get("subject", "?")} for r in ds]
+              "cat": r.get("subject", "?")} for r in ds if _q_ok(r["question"])]
     return sample_strat(items, n, seed)
 
 def load_arc(n, seed):
@@ -90,7 +93,7 @@ def load_arc(n, seed):
     items = []
     for r in ds:
         labels = list(r["choices"]["label"]); texts = list(r["choices"]["text"])
-        if r["answerKey"] in labels:
+        if r["answerKey"] in labels and _q_ok(r["question"]):
             items.append({"q": r["question"], "options": texts,
                           "gold": labels.index(r["answerKey"]), "cat": "arc-challenge"})
     return sample_strat(items, n, seed)
